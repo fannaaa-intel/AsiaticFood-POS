@@ -66,6 +66,7 @@ Namespace Services
 
         ''' <summary>Inserts or updates. Call Validate first. Returns the product id.</summary>
         Public Shared Function Save(p As Product) As Integer
+            If Not Session.IsAdmin Then Throw New InvalidOperationException("Only an admin can change products.")
             If p.ProductId = 0 Then
                 p.ProductId = ProductRepo.Insert(p)
             Else
@@ -94,6 +95,7 @@ Namespace Services
         ''' it. Returns True when it was deleted, False when it was deactivated.
         ''' </summary>
         Public Shared Function DeleteOrDeactivate(productId As Integer) As Boolean
+            If Not Session.IsAdmin Then Throw New InvalidOperationException("Only an admin can remove products.")
             If ProductRepo.DeleteIfUnused(productId) Then Return True
             ProductRepo.SetActive(productId, False)
             Return False

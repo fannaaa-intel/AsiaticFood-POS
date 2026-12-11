@@ -286,27 +286,27 @@ Build notes: sizes in code are written at 100% and passed through `Theme.Dpi()` 
 | 3 | Login & roles ✅ | Hashed login, Session, sidebar filtered by role, log out |
 | 4 | Products & categories ✅ | Admin CRUD, deactivate, image optional, low-stock level |
 | 5 | Point of sale screen ✅ | Search, category chips, tiles, cart +/−/remove, live totals via PricingService |
-| 6 | Discount, payment, checkout, receipt | Senior/PWD + manual (admin), Cash/GCash, transactional checkout, PrintPreview receipt, hold/recall |
-| 7 | Sales history & void | Filters, details, reprint, request void + admin approval, stock returned, VOID slip |
-| 8 | Dashboard | KPIs, recent transactions, low stock |
-| 9 | Reports & day close | All reports, X reading, Z reading/day close, CSV export |
-| 10 | Users & settings | User management, settings drive receipt and VAT |
-| 11 | Polish & test | Empty states, shortcuts, validation, test checklist below passes |
+| 6 | Discount, payment, checkout, receipt ✅ | Senior/PWD + manual (admin), Cash/GCash, transactional checkout, PrintPreview receipt, hold/recall |
+| 7 | Sales history & void ✅ | Filters, details, reprint, request void + admin approval, stock returned, VOID slip |
+| 8 | Dashboard ✅ | KPIs, recent transactions, low stock |
+| 9 | Reports & day close ✅ | All reports, X reading, Z reading/day close, CSV export |
+| 10 | Users & settings ✅ | User management, settings drive receipt and VAT |
+| 11 | Polish & test ✅ | Empty states, shortcuts, validation, test checklist below passes |
 
-### Test checklist (phase 11)
-- [ ] Cashier cannot open admin screens.
-- [ ] Sale with VATable + non-VATable items computes VAT correctly.
-- [ ] Senior/PWD discount: VAT removed, 20% off, ID saved and printed.
-- [ ] Cash less than total is blocked; change correct.
-- [ ] GCash without reference is blocked.
-- [ ] Selling more than stock is blocked.
-- [ ] Checkout failure mid-way rolls back (no partial sale).
-- [ ] Void needs admin credentials; cashier credentials rejected.
-- [ ] Void returns stock and keeps receipt number.
-- [ ] Void blocked after day close.
-- [ ] Receipt numbers sequential with no reuse.
-- [ ] Reprint shows "REPRINT".
-- [ ] Z reading totals match sales minus voids.
+### Test checklist (phase 11) — all 13 passed on 2026-12-11 (automated run against pos_db)
+- [x] Cashier cannot open admin screens.
+- [x] Sale with VATable + non-VATable items computes VAT correctly.
+- [x] Senior/PWD discount: VAT removed, 20% off, ID saved and printed.
+- [x] Cash less than total is blocked; change correct.
+- [x] GCash without reference is blocked.
+- [x] Selling more than stock is blocked.
+- [x] Checkout failure mid-way rolls back (no partial sale).
+- [x] Void needs admin credentials; cashier credentials rejected.
+- [x] Void returns stock and keeps receipt number.
+- [x] Void blocked after day close.
+- [x] Receipt numbers sequential with no reuse.
+- [x] Reprint shows "REPRINT".
+- [x] Z reading totals match sales minus voids.
 
 ## 10. Client decisions log (final — phase prompts must not undo these)
 
@@ -323,4 +323,18 @@ Build notes: sizes in code are written at 100% and passed through `Theme.Dpi()` 
 | 2026-12-11 | Phase 4 product rules: a product never sold may be **deleted** (confirm + admin password); once used in sales it can only be **deactivated** (reactivate any time). Categories: delete only when empty, otherwise turn off. Pictures are copied into `ProductImages\` next to the exe; `image_path` stores the relative path. Reusable dialogs: `DialogBase` / `ConfirmDialog` (dimmed backdrop, never MessageBox); grids: `ThemedGrid` (no visible scrollbar, wheel scrolls). |
 | 2026-12-11 | Seed products have real sample pictures (openly licensed photos, 600x600) in `src\AsiaticPOS\ProductImages\`, copied next to the exe on build; credits in `ProductImages\CREDITS.md` (keep it with the app). Seed `image_path` points to them. |
 | 2026-12-11 | Phase 5 POS: `Models\Cart` (never above stock), `Services\PricingService.Compute` (VAT-inclusive, rate from settings; senior/PWD + manual discount math already in place for Phase 6), `PosView` (tiles + cart + TotalsPanel). Pay currently shows a toast; **Phase 6 plugs the payment dialog into `PosView.Pay`**. Only sellable products show (product AND category active). |
+| 2026-12-11 | Phase 6: receipt preview is the app's own `ReceiptPreviewDialog` (DialogBase + `PrintPreviewControl`, same engine as `PrintPreviewDialog`) so no Windows title bar appears; it shows the change to hand back beside the page. Print goes to the default printer with no pop-up. |
+| 2026-12-11 | **Modern receipt** (client asked "make the receipt more modern"): black-only for thermal paper — rounded "A" tile, letter-spaced store name, small section labels with hairlines (ITEMS / SUMMARY / VAT), item name + amount with "qty × price" under it, **TOTAL in a black rounded pill**, VAT breakdown in small text, senior/PWD ID + name + signature in an outlined card, REPRINT / VOID as a black pill banner. Same content as the section 6 layout, new look; Segoe UI only. |
+| 2026-12-11 | Senior/PWD math shown as Subtotal → Less VAT → 20% discount → Total (e.g. 155.00 → −16.61 → −27.68 → **110.71**; the section 6 sample's TOTAL 127.32 was a typo). Manual discount: cashier needs `AdminApprovalDialog` (admin username + password; cashier credentials refused); admin applies directly. |
+| 2026-12-11 | Hold/recall: held orders are visible to every user (labelled with who held them); Recall needs an empty cart; recalling then paying, holding again or clearing removes the held copy. Discarding a held order needs a confirmation only (nothing was charged). |
+| 2026-12-11 | Phase 7 Sales: date chips (Today / Yesterday / Last 7 days / Last 30 days / All time) instead of a calendar picker, receipt-number search, status chips (All / Completed / Voided), grid + detail panel. Held orders never appear in history. Cashier sees and can request voids for own sales only. Voided sales keep their row (struck-through total, red "Voided" pill); their Reprint button prints the VOID slip instead. |
+| 2026-12-11 | Void flow as locked in section 6: reason tiles (none preselected; "Other" needs notes) → `AdminApprovalDialog` on the same screen (an admin's own username is prefilled but the password is always typed) → `VoidService` re-checks every rule inside one transaction with the sale row locked (completed, same day by DB date, no `day_close_id`, no `day_closes` row for that date, approver is an active admin), sets `voided`, inserts `voids`, returns stock, keeps the receipt number → optional VOID slip (shows reason, notes, requested/approved by, time). |
+| 2026-12-11 | Phase 8 Dashboard: greeting + **New sale** (primary) + refresh; four KPI stat tiles — Today, This week (weeks start Monday), This month, Transactions — each with value, change vs a named period (▲/▼ + %, green/red; "vs yesterday", "vs same days last week/month"), and a 12-bar trend (past periods muted, current period jade; hover a bar for its number). Net sales = completed sales only (voids excluded). Recent transactions (8, click → Sales) and Low stock (out-of-stock first, meter = stock ÷ alert level, click → Products). Refreshes on open and every minute while visible. |
+| 2026-12-11 | **Logo** (client: "use the logo in the Logo folder"): `Logo\asiatic-food-symbol.svg` replaces the "A" monogram everywhere — sidebar tile (tile kept, symbol inside), login top bar (white tile with border), login receipt illustration, every printed receipt/slip (black with a white ring on the swoosh for thermal printing). Drawn from the SVG's path data by `UI\Theme\BrandMark.vb` (WinForms can't load SVG). |
+| 2026-12-11 | Phase 9 Reports: date chips (Today, Yesterday, This week, This month, Last month, This year); summary card (net, receipts, discounts + VAT removed, VAT, voids; day open/closed for one-day ranges); tabs Daily sales · Best sellers · Cashiers · Payments · VAT & discounts · Voids · Z readings; Export CSV saves the visible tab (UTF-8 with BOM, formula-safe). Double-click a day → its X/Z reading. Net = completed sales; voids reported separately (Z: net = all paid − voids). |
+| 2026-12-11 | Close day (Z reading): admin + own password; pick an open business date (today first, or a forgotten past day); one transaction locks that date's sales, inserts `day_closes`, sets `sales.day_close_id` (completed and voided). Afterwards **voids and new sales are blocked for that date** (checkout says "New sales start tomorrow"). Z slip prints with the same modern layout. Held orders are untouched. |
+| 2026-12-11 | Log out asks for confirmation (client request); warns when the selling screen still has an unpaid order. |
+| 2026-12-11 | Phase 10 Users: search, Active / Turned off / All, Add user (name, username, role, password ×2), row actions Edit · Reset password · Turn off/on. Users are never deleted (sales point to them). Rules: usernames 3–50 of letters/digits/. _ -, unique; passwords ≥ 6 chars and not the username; nobody turns off or demotes themselves; at least one active admin always remains (checked in a transaction). Reset password needs the admin's own password; turned-off users can't log in. Role shown as an icon tile (not an initials avatar). |
+| 2026-12-11 | Phase 10 Settings: store name, TIN (BIR format 123-456-789[-000]), address, email (optional, not printed), VAT rate 0–30%, receipt prefix (1–8 letters/digits/dashes; shows the next number, the counter itself is never edited here), paper width 58/80 mm, footer. Live sample-receipt preview redraws as you type using the typed VAT rate. Save / Undo changes; unsaved edits are kept when you leave the screen. "Your password" card → change own password (current + new ×2). Saved settings drive every receipt and the VAT math (selling screen reloads them when opened). |
+| 2026-12-11 | Phase 11 polish: every click target ≥ 40px (icon buttons, grid row actions, chips; cart −/+/bin keep 30px circles with 40px hit areas). Shortcuts: **F2** search (POS, Sales, Products, Users), **F12** Pay on POS and opens POS from any screen, **Esc** closes dialogs, clears a search, and on POS with an empty search asks to cancel the order. Validation: cash received capped at ₱1,000,000 and 2 decimals; user, settings and product saves check the signed-in role in the service layer too (not only the hidden screen). |
 | Open | Seed says admin "must change" the default password, but `users` has no column for it. Not enforced yet — waiting for the client's choice. |

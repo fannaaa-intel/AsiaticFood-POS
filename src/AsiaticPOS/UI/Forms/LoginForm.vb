@@ -232,15 +232,11 @@ Namespace UI.Forms
             ' --- Top bar: logo tile + store name (left) ---
             Dim barMid = Theme.Dpi(TopBarH) \ 2
             Dim tile As New RectangleF(Theme.Dpi(28), barMid - Theme.Dpi(20), Theme.Dpi(40), Theme.Dpi(40))
-            Using path = Theme.RoundedRect(tile, Theme.Dpi(11)),
-                  lg As New LinearGradientBrush(tile, Theme.SidebarStops(0), Theme.SidebarStops(3), 80.0F)
-                lg.InterpolationColors = SidebarBlend()
-                g.FillPath(lg, path)
+            Using path = Theme.RoundedRect(tile, Theme.Dpi(11)), b As New SolidBrush(Theme.Surface), p As New Pen(Theme.Border)
+                g.FillPath(b, path)
+                g.DrawPath(p, path)
             End Using
-            Using f As New Font(Theme.FontNameSemibold, 15.0F)
-                TextRenderer.DrawText(g, "A", f, Rectangle.Round(tile), Color.White,
-                    TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter Or TextFormatFlags.NoPadding)
-            End Using
+            BrandMark.DrawSymbol(g, RectangleF.Inflate(tile, -Theme.Dpi(7), -Theme.Dpi(7)))
             Dim nameX = CInt(tile.Right) + Theme.Dpi(12)
             Using f As New Font(Theme.FontNameSemibold, 12.5F)
                 Dim nh = TextRenderer.MeasureText(g, _storeName, f, inf, flags).Height
@@ -610,13 +606,7 @@ Namespace UI.Forms
                 Dim yy = y0 + Theme.Dpi(24)
                 ' Mini logo + store name bar
                 Dim tile As New RectangleF(-Theme.Dpi(15), yy, Theme.Dpi(30), Theme.Dpi(30))
-                Using p = Theme.RoundedRect(tile, Theme.Dpi(8)), b As New SolidBrush(Theme.Primary)
-                    g.FillPath(b, p)
-                End Using
-                Using f As New Font(Theme.FontNameSemibold, 10.0F), b As New SolidBrush(Color.White),
-                      sf As New StringFormat() With {.Alignment = StringAlignment.Center, .LineAlignment = StringAlignment.Center}
-                    g.DrawString("A", f, b, tile, sf)
-                End Using
+                BrandMark.DrawSymbol(g, tile)
                 yy += Theme.Dpi(42)
                 Bar(g, -Theme.Dpi(50), yy, Theme.Dpi(100), Theme.Dpi(8), Theme.Border)
                 yy += Theme.Dpi(14)

@@ -15,7 +15,9 @@ Namespace UI.Views
     '''          settings) and one big Pay button (the only primary action).
     ''' Stock can never be oversold. Shortcuts: F2 search, Enter adds the only
     ''' match, F12 pay, Esc clears the search.
-    ''' Payment, discounts and hold/recall are added in Phase 6.
+    ''' Phase 6: Discount (senior / PWD / manual with admin approval), Hold and
+    ''' Recall sit above Pay; Pay opens PaymentDialog, which runs the checkout
+    ''' transaction (CheckoutService), then the receipt preview opens.
     ''' </summary>
     Public Class PosView
         Inherits UserControl
@@ -35,12 +37,20 @@ Namespace UI.Views
         Private ReadOnly _cartEmpty As New EmptyState()
         Private ReadOnly _totalsPanel As New TotalsPanel()
         Private ReadOnly _pay As New RoundedButton("Pay", ButtonKind.Primary) With {.Glyph = ChrW(&HE72A)}
+        Private ReadOnly _discountButton As New RoundedButton("Discount", ButtonKind.Secondary) With {.Glyph = ChrW(&HE8EF), .TabStop = False}
+        Private ReadOnly _holdButton As New RoundedButton("Hold", ButtonKind.Secondary) With {.Glyph = ChrW(&HE769), .TabStop = False}
+        Private ReadOnly _recallButton As New RoundedButton("Recall", ButtonKind.Secondary) With {.Glyph = ChrW(&HE7A7), .TabStop = False}
         Private ReadOnly _debounce As New Timer() With {.Interval = 150}
+        Private ReadOnly _keyTips As New ToolTip()
 
         Private _products As New List(Of Product)
         Private _categories As New List(Of Category)
         Private _vatRate As Decimal = PricingService.DefaultVatRate
         Private _totals As New SaleTotals()
+        Private _discount As DiscountInput = DiscountInput.NoDiscount
+        ''' <summary>Id of the held order now in the cart (after Recall), 0 when none.</summary>
+        Private _heldSaleId As Integer
+        Private _settings As New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase)
         Private ReadOnly _thumbs As New Dictionary(Of String, Image)(StringComparer.OrdinalIgnoreCase)
         Private _loading As Boolean
         Private _loadError As String = ""
@@ -53,7 +63,7 @@ Namespace UI.Views
             _tiles = New ProductTileGrid(AddressOf Thumb, Function(id) If(_cart.Find(id)?.Qty, 0))
             _lines = New CartList(AddressOf Thumb)
             _search.Height = Theme.Dpi(44)
-            _chips.Height = Theme.Dpi(36)
+            _chips.Height = Theme.Dpi(40)
             _tilesEmpty.Visible = False
 
             _pay.Font = New Font(Theme.FontNameSemibold, 12.5F)
@@ -62,7 +72,8 @@ Namespace UI.Views
             _pay.Enabled = False
             _cartEmpty.SetContent(ChrW(&HE7BF), "No items yet", "Tap a product to add it to the order.")
 
-            _cartCard.Controls.AddRange(New Control() {_cartHeader, _clear, _cartEmpty, _lines, _totalsPanel, _pay})
+            _cartCard.Controls.AddRange(New Control() {_cartHeader, _clear, _cartEmpty, _lines, _totalsPanel,
+                                                       _discountButton, _holdButton, _recallButton, _pay})
             Controls.AddRange(New Control() {_search, _chips, _tilesEmpty, _tiles, _cartCard})
 
             AddHandler _search.TextChanged, Sub()
@@ -84,6 +95,14 @@ Namespace UI.Views
             AddHandler _lines.RemoveClicked, Sub(id) _cart.Remove(id)
             AddHandler _clear.Click, AddressOf ClearOrder
             AddHandler _pay.Click, AddressOf Pay
+            _keyTips.SetToolTip(_pay, "Pay  (F12)")
+            _keyTips.SetToolTip(_clear, "Clear order  (Esc)")
+            _keyTips.SetToolTip(_discountButton, "Senior / PWD or manual discount")
+            _keyTips.SetToolTip(_holdButton, "Park this order for later")
+            _keyTips.SetToolTip(_recallButton, "Bring back a held order")
+            AddHandler _discountButton.Click, AddressOf ChooseDiscount
+            AddHandler _holdButton.Click, AddressOf HoldOrder
+            AddHandler _recallButton.Click, AddressOf RecallOrder
             AddHandler _cart.Changed, Sub() OnCartChanged()
             AddHandler _tilesEmpty.ActionClick, AddressOf OnTilesEmptyAction
             OnCartChanged()
@@ -111,8 +130,15 @@ Namespace UI.Views
             _cartHeader.SetBounds(pad, Theme.Dpi(10), innerW - Theme.Dpi(40), Theme.Dpi(56))
             _clear.Location = New Point(cartW - pad - _clear.Width + Theme.Dpi(4), Theme.Dpi(21))
             _pay.SetBounds(pad, h - pad - _pay.Height, innerW, _pay.Height)
+            ' Discount | Hold | Recall row above Pay.
+            Dim gap = Theme.Dpi(8)
+            Dim bw = (innerW - gap * 2) \ 3
+            Dim by = _pay.Top - Theme.Dpi(10) - Theme.Dpi(40)
+            _discountButton.SetBounds(pad, by, bw, Theme.Dpi(40))
+            _holdButton.SetBounds(pad + bw + gap, by, bw, Theme.Dpi(40))
+            _recallButton.SetBounds(pad + (bw + gap) * 2, by, innerW - (bw + gap) * 2, Theme.Dpi(40))
             Dim totalsH = _totalsPanel.PreferredHeightFor()
-            _totalsPanel.SetBounds(pad, _pay.Top - Theme.Dpi(14) - totalsH, innerW, totalsH)
+            _totalsPanel.SetBounds(pad, by - Theme.Dpi(14) - totalsH, innerW, totalsH)
             Dim linesTop = _cartHeader.Bottom + Theme.Dpi(4)
             _lines.SetBounds(pad - Theme.Dpi(4), linesTop, innerW + Theme.Dpi(8), _totalsPanel.Top - Theme.Dpi(12) - linesTop)
             _cartEmpty.Bounds = _lines.Bounds
@@ -141,6 +167,13 @@ Namespace UI.Views
             End Using
         End Function
 
+        ''' <summary>Pieces in the unpaid order (0 when the cart is empty).</summary>
+        Public ReadOnly Property OpenOrderPieces As Integer
+            Get
+                Return _cart.PieceCount
+            End Get
+        End Property
+
         Public Sub OnNavigatedTo() Implements IPageView.OnNavigatedTo
             Dim t = ReloadAsync()
             _search.FocusInput()
@@ -156,6 +189,7 @@ Namespace UI.Views
                 _products = data.Item1.Where(Function(p) p.IsSellable).ToList()
                 _categories = data.Item2.Where(Function(c) c.IsActive).ToList()
                 _vatRate = PricingService.VatRateFrom(data.Item3)
+                _settings = data.Item3
                 For Each img In _thumbs.Values
                     If img IsNot Nothing Then img.Dispose()
                 Next
@@ -249,11 +283,16 @@ Namespace UI.Views
         End Sub
 
         Private Sub OnCartChanged()
-            _totals = PricingService.Compute(_cart.Items, _vatRate)
+            If _cart.IsEmpty Then _discount = DiscountInput.NoDiscount
+            _totals = PricingService.Compute(_cart.Items, _vatRate, _discount)
             _lines.SetItems(_cart.Items)
             _totalsPanel.SetTotals(_totals)
-            _cartHeader.SetCounts(_totals.ItemCount, _totals.PieceCount)
+            _cartHeader.SetCounts(_totals.ItemCount, _totals.PieceCount, _heldSaleId > 0)
             Dim empty = _cart.IsEmpty
+            _discountButton.Enabled = Not empty
+            _holdButton.Enabled = Not empty
+            _discountButton.Text = If(_discount.Type = DiscountType.None, "Discount", _discount.Label)
+            _discountButton.Glyph = If(_discount.Type = DiscountType.None, ChrW(&HE8EF), ChrW(&HE73E))
             _cartEmpty.Visible = empty
             _lines.Visible = Not empty
             _clear.Visible = Not empty
@@ -265,17 +304,147 @@ Namespace UI.Views
 
         Private Sub ClearOrder(sender As Object, e As EventArgs)
             If _cart.IsEmpty Then Return
+            Dim recalled = _heldSaleId > 0
             If Not ConfirmDialog.Ask(FindForm(), "Clear this order?",
-                $"Remove all {_totals.PieceCount} item(s) from the order? Nothing has been charged yet.", "Clear order", danger:=True) Then Return
-            _cart.Clear()
+                $"Remove all {_totals.PieceCount} item(s) from the order? Nothing has been charged yet." &
+                If(recalled, " This recalled order will also be removed from the held orders.", ""), "Clear order", danger:=True) Then Return
+            If recalled Then
+                Try
+                    SaleRepo.DeleteHeld(_heldSaleId)
+                Catch ex As Exception
+                    Toast(Db.FriendlyMessage(ex), ToastKind.Error)
+                    Return
+                End Try
+            End If
+            ResetOrder()
             Toast("Order cleared", ToastKind.Info)
             _search.FocusInput()
         End Sub
 
+        ''' <summary>Empties the cart and forgets the discount and recalled order.</summary>
+        Private Sub ResetOrder()
+            _discount = DiscountInput.NoDiscount
+            _heldSaleId = 0
+            _cart.Clear()
+            OnCartChanged()
+        End Sub
+
+        ' ---- Discount ----------------------------------------------------------
+        Private Sub ChooseDiscount(sender As Object, e As EventArgs)
+            If _cart.IsEmpty Then Return
+            Dim lines = _cart.Items.ToList()
+            Dim chosen = DiscountDialog.Ask(FindForm(), _discount, Function(d) PricingService.Compute(lines, _vatRate, d))
+            If chosen Is Nothing Then Return
+            Dim had = _discount.Type <> DiscountType.None
+            _discount = chosen
+            OnCartChanged()
+            If chosen.Type = DiscountType.None Then
+                If had Then Toast("Discount removed", ToastKind.Info)
+            Else
+                Toast($"{chosen.Label} discount applied: −{PricingService.Peso(_totals.DiscountAmount)}")
+            End If
+        End Sub
+
+        ' ---- Pay ---------------------------------------------------------------
         Private Sub Pay(sender As Object, e As EventArgs)
             If _cart.IsEmpty Then Return
-            ' Phase 6 opens the payment dialog here (cash / GCash, discount, receipt).
-            Toast($"Total {PricingService.Peso(_totals.Total)} — payment opens in the next phase.", ToastKind.Info)
+            Dim lines = _cart.Items.ToList()
+            Dim discount = _discount
+            Dim vat = _vatRate
+            Dim heldId = _heldSaleId
+            Dim cashier = Session.CurrentUser
+            Dim outcome As CheckoutResult = Nothing
+            Using dlg As New PaymentDialog(_totals, Function(p) CheckoutService.Checkout(lines, vat, discount, p, cashier, heldId))
+                Dim answer = dlg.ShowModal(FindForm())
+                outcome = dlg.Outcome
+                If answer = DialogResult.Abort AndAlso outcome IsNot Nothing Then
+                    Toast(outcome.ErrorMessage, ToastKind.Warning)
+                    Dim t = ReloadAsync()
+                    Return
+                End If
+                If answer <> DialogResult.OK OrElse outcome Is Nothing OrElse Not outcome.Success Then Return
+            End Using
+
+            ResetOrder()
+            Dim reload = ReloadAsync()    ' fresh stock on the tiles
+            Dim receipt = outcome.Receipt
+            Dim settings As IDictionary(Of String, String) = _settings
+            Try
+                settings = SettingsRepo.GetAll()
+            Catch
+                ' Use the settings loaded with the products.
+            End Try
+            Using preview As New ReceiptPreviewDialog(receipt, settings)
+                preview.ShowModal(FindForm())
+                Toast(If(preview.Printed, $"Sale saved · {receipt.ReceiptNo} printed", $"Sale saved · {receipt.ReceiptNo}"))
+            End Using
+            _search.FocusInput()
+        End Sub
+
+        ' ---- Hold / recall -----------------------------------------------------
+        Private Sub HoldOrder(sender As Object, e As EventArgs)
+            If _cart.IsEmpty Then
+                Toast("Add items first, then hold the order.", ToastKind.Info)
+                Return
+            End If
+            Dim result = CheckoutService.Hold(_cart.Items.ToList(), _vatRate, _discount, Session.CurrentUser, _heldSaleId)
+            If Not result.Success Then
+                Toast(result.ErrorMessage, ToastKind.Error)
+                Return
+            End If
+            Dim pieces = _totals.PieceCount
+            ResetOrder()
+            Toast($"Order held ({pieces} pcs). Use Recall to bring it back.", ToastKind.Info)
+            _search.FocusInput()
+        End Sub
+
+        Private Async Sub RecallOrder(sender As Object, e As EventArgs)
+            If Not _cart.IsEmpty Then
+                Toast("Finish, hold or clear the current order first.", ToastKind.Warning)
+                Return
+            End If
+            Dim held As List(Of HeldSaleSummary)
+            Try
+                held = SaleRepo.GetHeld()
+            Catch ex As Exception
+                Toast(Db.FriendlyMessage(ex), ToastKind.Error)
+                Return
+            End Try
+            Dim saleId = 0
+            Using dlg As New RecallDialog(held)
+                If dlg.ShowModal(FindForm()) <> DialogResult.OK Then Return
+                saleId = dlg.SelectedSaleId
+            End Using
+
+            Dim sale As HeldSale
+            Try
+                sale = SaleRepo.LoadHeld(saleId)
+            Catch ex As Exception
+                Toast(Db.FriendlyMessage(ex), ToastKind.Error)
+                Return
+            End Try
+            If sale Is Nothing Then
+                Toast("That order is no longer on hold.", ToastKind.Warning)
+                Return
+            End If
+
+            Await ReloadAsync()            ' current stock and prices
+            If IsDisposed Then Return
+            Dim skipped As New List(Of String)
+            For Each line In sale.Lines
+                Dim p = _products.FirstOrDefault(Function(x) x.ProductId = line.ProductId)
+                Dim added = If(p Is Nothing, 0, _cart.AddQuantity(p, line.Qty))
+                If added < line.Qty Then skipped.Add(If(p Is Nothing, "a removed product", p.Name))
+            Next
+            _heldSaleId = saleId
+            _discount = sale.Discount
+            OnCartChanged()
+            If skipped.Count > 0 Then
+                Toast($"Order recalled. Not enough stock for: {String.Join(", ", skipped)}.", ToastKind.Warning)
+            Else
+                Toast("Order recalled", ToastKind.Info)
+            End If
+            _search.FocusInput()
         End Sub
 
         ' ---- Keys --------------------------------------------------------------
@@ -309,6 +478,15 @@ Namespace UI.Views
                 Case Keys.F12
                     Pay(Nothing, EventArgs.Empty)
                     Return True
+                Case Keys.Escape
+                    ' Esc: clear the search first; with no search, cancel the order (asks first).
+                    If _search.Text.Length > 0 Then
+                        _search.Text = ""
+                        _search.FocusInput()
+                    ElseIf Not _cart.IsEmpty Then
+                        ClearOrder(Nothing, EventArgs.Empty)
+                    End If
+                    Return True
             End Select
             Return MyBase.ProcessCmdKey(msg, keyData)
         End Function
@@ -320,6 +498,7 @@ Namespace UI.Views
         Protected Overrides Sub Dispose(disposing As Boolean)
             If disposing Then
                 _debounce.Dispose()
+                _keyTips.Dispose()
                 For Each img In _thumbs.Values
                     If img IsNot Nothing Then img.Dispose()
                 Next
@@ -341,8 +520,10 @@ Namespace UI.Views
                 BackColor = Theme.Surface
             End Sub
 
-            Public Sub SetCounts(items As Integer, pieces As Integer)
-                _items = items : _pieces = pieces
+            Private _recalled As Boolean
+
+            Public Sub SetCounts(items As Integer, pieces As Integer, recalled As Boolean)
+                _items = items : _pieces = pieces : _recalled = recalled
                 Invalidate()
             End Sub
 
@@ -350,7 +531,7 @@ Namespace UI.Views
                 Dim g = e.Graphics
                 g.Clear(BackColor)
                 Dim flags = TextFormatFlags.NoPadding Or TextFormatFlags.SingleLine Or TextFormatFlags.EndEllipsis
-                TextRenderer.DrawText(g, "Current order", Theme.SectionTitle, New Rectangle(0, Theme.Dpi(8), Width, Theme.Dpi(24)), Theme.TextPrimary, flags)
+                TextRenderer.DrawText(g, If(_recalled, "Recalled order", "Current order"), Theme.SectionTitle, New Rectangle(0, Theme.Dpi(8), Width, Theme.Dpi(24)), Theme.TextPrimary, flags)
                 Dim line = If(_items = 0, "Ready for the next customer",
                               $"{_items} item{If(_items = 1, "", "s")}  ·  {_pieces} pc{If(_pieces = 1, "", "s")}")
                 TextRenderer.DrawText(g, line, Theme.Caption, New Rectangle(0, Theme.Dpi(33), Width, Theme.Dpi(18)), Theme.TextMuted, flags)

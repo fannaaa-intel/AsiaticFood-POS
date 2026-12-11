@@ -21,6 +21,22 @@ Namespace Data
             Return result
         End Function
 
+        ''' <summary>Writes several settings in one transaction (insert or update each key).</summary>
+        Public Shared Sub SaveMany(values As IDictionary(Of String, String))
+            Using conn = Db.OpenConnection(), tx = conn.BeginTransaction()
+                For Each kv In values
+                    Using cmd As New MySqlCommand(
+                        "INSERT INTO settings (setting_key, setting_value) VALUES (@k, @v) " &
+                        "ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)", conn, tx)
+                        cmd.Parameters.AddWithValue("@k", kv.Key)
+                        cmd.Parameters.AddWithValue("@v", If(kv.Value, ""))
+                        cmd.ExecuteNonQuery()
+                    End Using
+                Next
+                tx.Commit()
+            End Using
+        End Sub
+
     End Class
 
 End Namespace

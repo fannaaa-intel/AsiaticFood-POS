@@ -68,6 +68,35 @@ Namespace Services
             End Try
         End Function
 
+        ''' <summary>
+        ''' Supervisor override (plan.md: admin approval dialog, reused for manual
+        ''' discount and void). Returns the approving admin, or Nothing with a plain
+        ''' message in errorMessage. A cashier's correct password is still refused.
+        ''' </summary>
+        Public Shared Function ApproveAsAdmin(username As String, password As String, ByRef errorMessage As String) As Models.User
+            errorMessage = ""
+            username = If(username, "").Trim()
+            If username.Length = 0 Then errorMessage = "Enter the admin's username." : Return Nothing
+            If String.IsNullOrEmpty(password) Then errorMessage = "Enter the admin's password." : Return Nothing
+            Dim creds As Data.UserCredentials
+            Try
+                creds = Data.UserRepo.FindCredentials(username)
+            Catch ex As Exception
+                errorMessage = Data.Db.FriendlyMessage(ex)
+                Return Nothing
+            End Try
+            If creds Is Nothing OrElse Not VerifyPassword(password, creds.PasswordSalt, creds.PasswordHash) Then
+                errorMessage = WrongCredentials
+                Return Nothing
+            End If
+            If Not creds.User.IsActive Then errorMessage = "This account is turned off." : Return Nothing
+            If creds.User.Role <> Models.UserRole.Admin Then
+                errorMessage = "Only an admin can approve this."
+                Return Nothing
+            End If
+            Return creds.User
+        End Function
+
         ''' <summary>New random salt: 32 lowercase hex characters.</summary>
         Public Shared Function NewSalt() As String
             Dim bytes(15) As Byte

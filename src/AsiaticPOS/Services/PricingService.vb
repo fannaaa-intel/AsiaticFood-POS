@@ -11,15 +11,63 @@ Namespace Services
         Manual
     End Enum
 
-    ''' <summary>A discount to apply to the whole sale (Phase 6 fills this in).</summary>
+    ''' <summary>
+    ''' A discount for the whole sale. Senior / PWD carry the customer's ID
+    ''' number and name (saved in discount_details, printed on the receipt).
+    ''' Treat instances as values: build a new one instead of changing NoDiscount.
+    ''' </summary>
     Public NotInheritable Class DiscountInput
         Public Property Type As DiscountType = DiscountType.None
         ''' <summary>Manual discount in pesos (used when ManualPercent is 0).</summary>
         Public Property ManualAmount As Decimal
         ''' <summary>Manual discount in percent, 0-100.</summary>
         Public Property ManualPercent As Decimal
+        ''' <summary>Senior / PWD ID number.</summary>
+        Public Property IdNumber As String = ""
+        ''' <summary>Senior / PWD customer name.</summary>
+        Public Property CustomerName As String = ""
+        ''' <summary>Admin who approved a manual discount (0 = none / not needed).</summary>
+        Public Property ApprovedByUserId As Integer
 
         Public Shared ReadOnly NoDiscount As New DiscountInput()
+
+        Public ReadOnly Property IsSeniorOrPwd As Boolean
+            Get
+                Return Type = DiscountType.Senior OrElse Type = DiscountType.Pwd
+            End Get
+        End Property
+
+        ''' <summary>"Senior", "PWD", "Manual 10%", "Manual ₱50.00" or "".</summary>
+        Public ReadOnly Property Label As String
+            Get
+                Select Case Type
+                    Case DiscountType.Senior : Return "Senior"
+                    Case DiscountType.Pwd : Return "PWD"
+                    Case DiscountType.Manual
+                        Return If(ManualPercent > 0D, $"Manual {ManualPercent:0.##}%", "Manual " & PricingService.Peso(ManualAmount))
+                    Case Else : Return ""
+                End Select
+            End Get
+        End Property
+
+        ''' <summary>sales.discount_type value.</summary>
+        Public Shared Function ToDb(t As DiscountType) As String
+            Select Case t
+                Case DiscountType.Senior : Return "senior"
+                Case DiscountType.Pwd : Return "pwd"
+                Case DiscountType.Manual : Return "manual"
+                Case Else : Return "none"
+            End Select
+        End Function
+
+        Public Shared Function FromDb(value As String) As DiscountType
+            Select Case If(value, "").ToLowerInvariant()
+                Case "senior" : Return DiscountType.Senior
+                Case "pwd" : Return DiscountType.Pwd
+                Case "manual" : Return DiscountType.Manual
+                Case Else : Return DiscountType.None
+            End Select
+        End Function
     End Class
 
     ''' <summary>Result of PricingService.Compute; maps 1:1 to the sales columns.</summary>
@@ -27,6 +75,8 @@ Namespace Services
         ''' <summary>Sum of line totals (VAT-inclusive, before discount).</summary>
         Public Property Subtotal As Decimal
         Public Property DiscountType As DiscountType = DiscountType.None
+        ''' <summary>Short label for the discount row ("Senior", "PWD", "Manual 10%").</summary>
+        Public Property DiscountLabel As String = ""
         Public Property DiscountAmount As Decimal
         ''' <summary>VATable sales without VAT.</summary>
         Public Property VatableSales As Decimal
@@ -37,6 +87,16 @@ Namespace Services
         Public Property VatRatePercent As Decimal
         Public Property ItemCount As Integer
         Public Property PieceCount As Integer
+
+        ''' <summary>Senior / PWD only: the VAT taken out before the 20% (Subtotal − VAT-exempt sales).</summary>
+        Public ReadOnly Property LessVat As Decimal
+            Get
+                If DiscountType = DiscountType.Senior OrElse DiscountType = DiscountType.Pwd Then
+                    Return Subtotal - VatExemptSales
+                End If
+                Return 0D
+            End Get
+        End Property
     End Class
 
     ''' <summary>
@@ -84,7 +144,8 @@ Namespace Services
                 .VatRatePercent = vatRatePercent,
                 .ItemCount = list.Count,
                 .PieceCount = list.Sum(Function(l) l.Qty),
-                .DiscountType = discount.Type}
+                .DiscountType = discount.Type,
+                .DiscountLabel = discount.Label}
 
             Select Case discount.Type
                 Case DiscountType.Senior, DiscountType.Pwd

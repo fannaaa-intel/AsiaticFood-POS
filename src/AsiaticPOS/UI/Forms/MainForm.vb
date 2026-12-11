@@ -78,7 +78,7 @@ Namespace UI.Forms
             _logout.Text = "Log out"
             _logout.Glyph = ChrW(&HE7E8) ' Power
             _logout.Dock = DockStyle.Bottom
-            AddHandler _logout.Click, Sub() LogOut()
+            AddHandler _logout.Click, Sub() ConfirmLogOut()
 
             ' Header + content
             _header.Dock = DockStyle.Top
@@ -104,6 +104,34 @@ Namespace UI.Forms
         Protected Overrides Sub OnShown(e As EventArgs)
             MyBase.OnShown(e)
             ShowToast($"Welcome, {_user.FirstName}! You're signed in as {_user.RoleText.ToLowerInvariant()}.", ToastKind.Info)
+        End Sub
+
+        ''' <summary>
+        ''' App-wide shortcut: F12 opens the selling screen from anywhere (on it,
+        ''' PosView handles F12 itself and opens Pay). F2 / Esc are handled by each screen.
+        ''' </summary>
+        Protected Overrides Function ProcessCmdKey(ByRef msg As Message, keyData As Keys) As Boolean
+            If keyData = Keys.F12 AndAlso _currentKey <> Screens.Pos AndAlso RoleAccess.CanOpen(_user.Role, Screens.Pos) Then
+                ShowView(Screens.Pos)
+                Return True
+            End If
+            Return MyBase.ProcessCmdKey(msg, keyData)
+        End Function
+
+        ''' <summary>Re-reads the signed-in user's name and role into the header chip.</summary>
+        Public Sub RefreshUserChip()
+            Dim u = If(Session.CurrentUser, _user)
+            _header.SetUser(u.FullName, u.RoleText)
+        End Sub
+
+        ''' <summary>Asks first (Yes / No), and warns when the selling screen has an unpaid order.</summary>
+        Public Sub ConfirmLogOut()
+            Dim pos = _views.Values.OfType(Of PosView)().FirstOrDefault()
+            Dim pieces = If(pos Is Nothing, 0, pos.OpenOrderPieces)
+            Dim message = If(pieces > 0,
+                $"The current order ({pieces} pc{If(pieces = 1, "", "s")}) has not been paid and will be cleared. Hold it first if you still need it.",
+                "You'll go back to the login screen.")
+            If ConfirmDialog.Ask(Me, "Log out?", message, "Log out", danger:=pieces > 0) Then LogOut()
         End Sub
 
         ''' <summary>Ends the session and closes the shell; Program shows the login again.</summary>
@@ -160,13 +188,13 @@ Namespace UI.Forms
         ''' <summary>Every screen, in sidebar order (placeholders until each phase lands).</summary>
         Public Shared Function AllScreens() As List(Of NavEntry)
             Return New List(Of NavEntry) From {
-                Placeholder(Screens.Dashboard, "Dashboard", &HE80F, "Your daily numbers arrive in Phase 8."),
+                New NavEntry(Screens.Dashboard, "Dashboard", ChrW(&HE80F), Function() New DashboardView()),
                 New NavEntry(Screens.Pos, "Point of sale", ChrW(&HE7BF), Function() New PosView()),
-                Placeholder(Screens.Sales, "Sales", &HE8A5, "Sales history and voids arrive in Phase 7."),
+                New NavEntry(Screens.Sales, "Sales", ChrW(&HE8A5), Function() New SalesView()),
                 New NavEntry(Screens.Products, "Products", ChrW(&HE719), Function() New ProductsView()),
-                Placeholder(Screens.Reports, "Reports", &HE9D2, "Reports and day close arrive in Phase 9."),
-                Placeholder(Screens.Users, "Users", &HE716, "User accounts arrive in Phase 10."),
-                Placeholder(Screens.Settings, "Settings", &HE713, "Store settings arrive in Phase 10.")}
+                New NavEntry(Screens.Reports, "Reports", ChrW(&HE9D2), Function() New ReportsView()),
+                New NavEntry(Screens.Users, "Users", ChrW(&HE716), Function() New UsersView()),
+                New NavEntry(Screens.Settings, "Settings", ChrW(&HE713), Function() New SettingsView())}
         End Function
 
         ''' <summary>

@@ -77,6 +77,27 @@ Namespace Models
             Return CartAddResult.Added
         End Function
 
+        ''' <summary>
+        ''' Adds up to qty pieces of a product in one go (used by Recall), never
+        ''' above stock. Returns how many were actually added.
+        ''' </summary>
+        Public Function AddQuantity(p As Product, qty As Integer) As Integer
+            If qty <= 0 OrElse p.StockQty <= 0 Then Return 0
+            Dim line = Find(p.ProductId)
+            If line Is Nothing Then
+                line = New CartItem With {
+                    .ProductId = p.ProductId, .Name = p.Name, .Unit = p.Unit, .UnitPrice = p.Price,
+                    .Qty = 0, .IsVatable = p.IsVatable, .StockAvailable = p.StockQty, .ImagePath = p.ImagePath}
+                _items.Add(line)
+            End If
+            line.StockAvailable = p.StockQty
+            Dim added = Math.Max(0, Math.Min(qty, line.StockAvailable - line.Qty))
+            line.Qty += added
+            If line.Qty = 0 Then _items.Remove(line)
+            RaiseEvent Changed(Me, EventArgs.Empty)
+            Return added
+        End Function
+
         ''' <summary>One more of a line. Returns False at the stock limit.</summary>
         Public Function Increase(productId As Integer) As Boolean
             Dim line = Find(productId)

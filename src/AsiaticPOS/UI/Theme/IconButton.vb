@@ -13,7 +13,7 @@ Namespace UI.Theming
                      ControlStyles.OptimizedDoubleBuffer Or ControlStyles.ResizeRedraw Or ControlStyles.Selectable, True)
             TabStop = True
             Cursor = Cursors.Hand
-            Size = Theme.Dpi(34, 34)
+            Size = Theme.Dpi(40, 40)   ' plan.md rule 3: targets >= 40px
             _glyph = glyph
             IsDanger = danger
             _tip.SetToolTip(Me, tooltip)

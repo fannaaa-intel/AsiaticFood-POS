@@ -100,7 +100,7 @@ Namespace UI.Theming
 
     End Class
 
-    ''' <summary>Logo block at the top of the sidebar: monogram tile + name.</summary>
+    ''' <summary>Logo block at the top of the sidebar: white tile with the brand symbol + name.</summary>
     Public Class SidebarLogo
         Inherits Control
 
@@ -123,10 +123,7 @@ Namespace UI.Theming
             Using path = Theme.RoundedRect(tile, Theme.Dpi(11)), b As New SolidBrush(Color.FromArgb(242, Color.White))
                 g.FillPath(b, path)
             End Using
-            Using f As New Font(Theme.FontNameSemibold, 16.0F)
-                TextRenderer.DrawText(g, "A", f, Rectangle.Round(tile), Theme.SidebarStops(3),
-                    TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter Or TextFormatFlags.NoPadding)
-            End Using
+            BrandMark.DrawSymbol(g, RectangleF.Inflate(tile, -Theme.Dpi(7), -Theme.Dpi(7)))
 
             Dim x = CInt(tile.Right) + Theme.Dpi(12)
             Dim nameFont As New Font(Theme.FontNameSemibold, 12.5F)

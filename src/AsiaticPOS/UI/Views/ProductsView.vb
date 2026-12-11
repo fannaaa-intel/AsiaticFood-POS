@@ -61,7 +61,7 @@ Namespace UI.Views
                 New ChipBar.Chip With {.Key = "inactive", .Text = "Inactive"},
                 New ChipBar.Chip With {.Key = "all", .Text = "All"}}, "active")
             _status.Height = Theme.Dpi(40)
-            _categoryChips.Height = Theme.Dpi(36)
+            _categoryChips.Height = Theme.Dpi(40)
 
             _categoriesButton.Width = _categoriesButton.PreferredWidth()
             _addButton.Width = _addButton.PreferredWidth()
@@ -128,7 +128,7 @@ Namespace UI.Views
             AddColumn(ColStatus, "STATUS", 10)
             Dim actions = AddColumn(ColActions, "", 10)
             actions.AutoSizeMode = DataGridViewAutoSizeColumnMode.None
-            actions.Width = Theme.Dpi(104)
+            actions.Width = Theme.Dpi(112)
             _grid.FitColumns()
 
             AddHandler _grid.CellPainting, AddressOf OnCellPainting
@@ -385,6 +385,11 @@ Namespace UI.Views
 
         Protected Overrides Function ProcessCmdKey(ByRef msg As Message, keyData As Keys) As Boolean
             Select Case keyData
+                Case Keys.Escape
+                    If _search.Text.Length > 0 Then
+                        _search.Text = ""
+                        Return True
+                    End If
                 Case Keys.Control Or Keys.F, Keys.F2
                     _search.FocusInput()
                     _search.SelectAllText()
@@ -409,7 +414,7 @@ Namespace UI.Views
 
         ' ---- Row actions (painted icons in the last column) --------------------
         Private Function ActionRects(cell As Rectangle) As Rectangle()
-            Dim size = Theme.Dpi(34)
+            Dim size = Theme.Dpi(40)   ' plan.md rule 3: targets >= 40px
             Dim y = cell.Y + (cell.Height - size) \ 2
             Dim right = cell.Right - Theme.Dpi(14)
             Return {New Rectangle(right - size * 2 - Theme.Dpi(6), y, size, size), New Rectangle(right - size, y, size, size)}

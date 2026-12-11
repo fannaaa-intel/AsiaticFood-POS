@@ -97,8 +97,10 @@ Namespace UI.Views
             For i = 0 To _items.Count - 1
                 Dim rr = RowRect(i)
                 If Not rr.Contains(p) Then Continue For
+                ' Hit areas are 40px (plan.md rule 3) though the circles are drawn at 30px.
+                Dim grow = Theme.Dpi(5)
                 For Each kv In PartRects(rr)
-                    If kv.Key <> "qty" AndAlso kv.Value.Contains(p) Then part = kv.Key
+                    If kv.Key <> "qty" AndAlso part.Length = 0 AndAlso Rectangle.Inflate(kv.Value, grow, grow).Contains(p) Then part = kv.Key
                 Next
                 Return i
             Next
@@ -297,7 +299,7 @@ Namespace UI.Views
 
         ''' <summary>Height needed for the current rows.</summary>
         Public Function PreferredHeightFor() As Integer
-            Return Theme.Dpi(26 * 4 + 16 + 46 + If(_totals.DiscountAmount > 0D, 26, 0))
+            Return Theme.Dpi(26 * 4 + 16 + 46 + If(_totals.DiscountAmount > 0D, 26, 0) + If(_totals.LessVat > 0D, 26, 0))
         End Function
 
         Protected Overrides Sub OnPaint(e As PaintEventArgs)
@@ -310,7 +312,11 @@ Namespace UI.Views
                 ("VATable sales", _totals.VatableSales, Theme.TextMuted),
                 ($"VAT ({_totals.VatRatePercent:0.##}%)", _totals.VatAmount, Theme.TextMuted),
                 ("VAT-exempt sales", _totals.VatExemptSales, Theme.TextMuted)}
-            If _totals.DiscountAmount > 0D Then rows.Add(("Discount", -_totals.DiscountAmount, Theme.Jade))
+            If _totals.LessVat > 0D Then rows.Insert(1, ($"Less VAT ({_totals.VatRatePercent:0.##}%)", -_totals.LessVat, Theme.Jade))
+            If _totals.DiscountAmount > 0D Then
+                Dim label = If(_totals.DiscountLabel.Length > 0, $"Discount ({_totals.DiscountLabel}{If(_totals.LessVat > 0D, " 20%", "")})", "Discount")
+                rows.Insert(If(_totals.LessVat > 0D, 2, 1), (label, -_totals.DiscountAmount, Theme.Jade))
+            End If
 
             Dim y = 0
             Dim rh = Theme.Dpi(26)

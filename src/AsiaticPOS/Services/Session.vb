@@ -28,6 +28,11 @@ Namespace Services
             End Get
         End Property
 
+        ''' <summary>True when userId is the signed-in user.</summary>
+        Public Shared Function IsCurrent(userId As Integer) As Boolean
+            Return _user IsNot Nothing AndAlso _user.UserId = userId
+        End Function
+
         Public Shared Sub SignIn(user As User)
             If user Is Nothing Then Throw New ArgumentNullException(NameOf(user))
             _user = user

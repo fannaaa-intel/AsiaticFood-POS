@@ -162,6 +162,61 @@
     <Compile Include="UI\Views\PosView.vb">
       <SubType>UserControl</SubType>
     </Compile>
+    <Compile Include="Models\Sale.vb" />
+    <Compile Include="Data\SaleRepo.vb" />
+    <Compile Include="Services\CheckoutService.vb" />
+    <Compile Include="Services\ReceiptPrinter.vb" />
+    <Compile Include="UI\Theme\SegmentedControl.vb">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="UI\Forms\AdminApprovalDialog.vb">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="UI\Forms\DiscountDialog.vb">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="UI\Forms\PaymentDialog.vb">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="UI\Forms\ReceiptPreviewDialog.vb">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="UI\Forms\RecallDialog.vb">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Services\VoidService.vb" />
+    <Compile Include="UI\Forms\VoidRequestDialog.vb">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="UI\Views\SalesView.vb">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Data\DashboardRepo.vb" />
+    <Compile Include="UI\Views\DashboardView.vb">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="UI\Theme\BrandMark.vb" />
+    <Compile Include="Models\Report.vb" />
+    <Compile Include="Data\ReportRepo.vb" />
+    <Compile Include="Services\DayCloseService.vb" />
+    <Compile Include="Services\CsvExporter.vb" />
+    <Compile Include="UI\Forms\CloseDayDialog.vb">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="UI\Views\ReportsView.vb">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Services\UserService.vb" />
+    <Compile Include="Services\SettingsService.vb" />
+    <Compile Include="UI\Forms\UserDialogs.vb">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="UI\Views\UsersView.vb">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="UI\Views\SettingsView.vb">
+      <SubType>UserControl</SubType>
+    </Compile>
     <Compile Include="UI\Views\PlaceholderView.vb">
       <SubType>UserControl</SubType>
     </Compile>
