@@ -208,6 +208,7 @@
     </Compile>
     <Compile Include="Services\UserService.vb" />
     <Compile Include="Services\SettingsService.vb" />
+    <Compile Include="Services\BackupService.vb" />
     <Compile Include="UI\Forms\UserDialogs.vb">
       <SubType>Form</SubType>
     </Compile>

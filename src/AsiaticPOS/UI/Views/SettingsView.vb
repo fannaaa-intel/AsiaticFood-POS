@@ -44,6 +44,10 @@ Namespace UI.Views
         Private ReadOnly _passCard As New Card() With {.Padding = New Padding(0)}
         Private ReadOnly _passHeader As New SectionHeader("Your password", "")
         Private ReadOnly _changePass As New RoundedButton("Change password", ButtonKind.Secondary) With {.Glyph = ChrW(&HE8D7)}
+        Private ReadOnly _backupHeader As New SectionHeader("Database backup", "No backup yet")
+        Private ReadOnly _backup As New RoundedButton("Back up now", ButtonKind.Secondary) With {.Glyph = ChrW(&HE896)}
+        Private ReadOnly _openFolder As New IconButton(ChrW(&HE8B7), "Open the backups folder")
+        Private _lastBackupFolder As String = ""
         Private ReadOnly _debounce As New Timer() With {.Interval = 300}
 
         Private _saved As New StoreSettings()
@@ -72,7 +76,7 @@ Namespace UI.Views
             _dirtyNote.ForeColor = Theme.WarningFg
             _dirtyNote.BackColor = Theme.Surface
             _dirtyNote.TextAlign = ContentAlignment.MiddleLeft
-            For Each b In {_undo, _save, _changePass}
+            For Each b In {_undo, _save, _changePass, _backup}
                 b.Width = b.PreferredWidth()
             Next
             _formCard.Controls.AddRange(New Control() {_formHeader, _dirtyNote, _undo, _save})
@@ -87,7 +91,7 @@ Namespace UI.Views
             _vatLine.AutoEllipsis = True
             _preview.BackColor = Theme.Canvas
             _previewCard.Controls.AddRange(New Control() {_previewHeader, _preview, _vatLine})
-            _passCard.Controls.AddRange(New Control() {_passHeader, _changePass})
+            _passCard.Controls.AddRange(New Control() {_passHeader, _changePass, _backupHeader, _backup, _openFolder})
             Controls.AddRange(New Control() {_formCard, _previewCard, _passCard})
 
             For Each box In {_name, _tin, _address, _email, _vat, _prefix, _footer}
@@ -104,6 +108,8 @@ Namespace UI.Views
                                         ClearErrors()
                                     End Sub
             AddHandler _changePass.Click, AddressOf ChangePassword
+            AddHandler _backup.Click, AddressOf BackUpNow
+            AddHandler _openFolder.Click, Sub() OpenBackupFolder()
             UpdateDirty()
         End Sub
 
@@ -122,7 +128,7 @@ Namespace UI.Views
             Dim gap = Theme.Dpi(20)
             Dim rightW = Math.Min(Theme.Dpi(360), Math.Max(Theme.Dpi(300), w \ 3))
             _formCard.SetBounds(0, 0, w - rightW - gap, h)
-            Dim passH = Theme.Dpi(132)
+            Dim passH = Theme.Dpi(222)
             _passCard.SetBounds(w - rightW, h - passH, rightW, passH)
             _previewCard.SetBounds(w - rightW, 0, rightW, h - passH - gap)
 
@@ -160,7 +166,10 @@ Namespace UI.Views
             ' Password card
             Dim qw = _passCard.ClientSize.Width
             _passHeader.SetBounds(Theme.Dpi(18), Theme.Dpi(14), qw - Theme.Dpi(36), Theme.Dpi(48))
-            _changePass.Location = New Point(Theme.Dpi(18), _passCard.ClientSize.Height - Theme.Dpi(18) - _changePass.Height)
+            _changePass.Location = New Point(Theme.Dpi(18), Theme.Dpi(64))
+            _backupHeader.SetBounds(Theme.Dpi(18), Theme.Dpi(120), qw - Theme.Dpi(36), Theme.Dpi(48))
+            _backup.Location = New Point(Theme.Dpi(18), Theme.Dpi(170))
+            _openFolder.Location = New Point(_backup.Right + Theme.Dpi(8), _backup.Top + (_backup.Height - _openFolder.Height) \ 2)
         End Sub
 
         ' ---- Data --------------------------------------------------------------
@@ -182,6 +191,7 @@ Namespace UI.Views
                 _saved = s
                 _loadedOnce = True
                 Fill(s)
+                ShowLastBackup()
             Catch ex As Exception
                 TryCast(FindForm(), MainForm)?.ShowToast(Db.FriendlyMessage(ex), ToastKind.Error)
             Finally
@@ -314,6 +324,58 @@ Namespace UI.Views
             old?.Dispose()
             _vatLine.Text = $"At {rate:0.##}% VAT: VATable {PricingService.Peso(totals.VatableSales)} + VAT {PricingService.Peso(totals.VatAmount)}" &
                             $" · exempt {PricingService.Peso(totals.VatExemptSales)}"
+        End Sub
+
+        ' ---- Backup ------------------------------------------------------------
+        Private Sub ShowLastBackup()
+            Dim last = ""
+            Try
+                last = BackupService.LastBackupText(SettingsRepo.GetAll())
+            Catch
+            End Try
+            _backupHeader.SetText("Database backup", If(last.Length = 0, "No backup yet · saves every sale, product and setting", "Last: " & last))
+        End Sub
+
+        Private Async Sub BackUpNow(sender As Object, e As EventArgs)
+            Dim target As String
+            Using dlg As New SaveFileDialog() With {
+                .Title = "Save database backup", .Filter = "SQL backup (*.sql)|*.sql",
+                .FileName = BackupService.DefaultFileName(), .OverwritePrompt = True}
+                Dim folder = If(_lastBackupFolder.Length > 0, _lastBackupFolder, BackupService.DefaultFolder)
+                Try
+                    IO.Directory.CreateDirectory(folder)
+                Catch
+                End Try
+                dlg.InitialDirectory = folder
+                If dlg.ShowDialog(FindForm()) <> DialogResult.OK Then Return
+                target = dlg.FileName
+            End Using
+            _backup.Enabled = False
+            _backup.Text = "Backing up…"
+            UseWaitCursor = True
+            Dim r = Await Task.Run(Function() BackupService.Backup(target))
+            If IsDisposed Then Return
+            UseWaitCursor = False
+            _backup.Text = "Back up now"
+            _backup.Enabled = True
+            Dim main = TryCast(FindForm(), MainForm)
+            If r.Success Then
+                _lastBackupFolder = IO.Path.GetDirectoryName(r.FilePath)
+                ShowLastBackup()
+                main?.ShowToast($"Backup saved · {IO.Path.GetFileName(r.FilePath)} ({Math.Max(1, r.SizeBytes \ 1024)} KB)")
+            Else
+                main?.ShowToast(r.Message, ToastKind.Error)
+            End If
+        End Sub
+
+        Private Sub OpenBackupFolder()
+            Dim folder = If(_lastBackupFolder.Length > 0, _lastBackupFolder, BackupService.DefaultFolder)
+            Try
+                IO.Directory.CreateDirectory(folder)
+                Process.Start("explorer.exe", ControlChars.Quote & folder & ControlChars.Quote)
+            Catch
+                TryCast(FindForm(), MainForm)?.ShowToast("Couldn't open the folder.", ToastKind.Error)
+            End Try
         End Sub
 
         ' ---- Password ----------------------------------------------------------
