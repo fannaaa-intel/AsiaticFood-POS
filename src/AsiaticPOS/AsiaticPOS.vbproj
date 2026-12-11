@@ -1,0 +1,185 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
+    <ProjectGuid>{979734C9-D845-492D-BACF-8AC11EE535E2}</ProjectGuid>
+    <OutputType>WinExe</OutputType>
+    <!-- Startup is Program.Main so the app can check the database before any window opens. -->
+    <StartupObject>AsiaticPOS.Program</StartupObject>
+    <RootNamespace>AsiaticPOS</RootNamespace>
+    <AssemblyName>AsiaticPOS</AssemblyName>
+    <FileAlignment>512</FileAlignment>
+    <MyType>WindowsFormsWithCustomSubMain</MyType>
+    <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
+    <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
+    <GenerateBindingRedirectsOutputType>true</GenerateBindingRedirectsOutputType>
+    <RestoreProjectStyle>PackageReference</RestoreProjectStyle>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <OptionExplicit>On</OptionExplicit>
+    <OptionCompare>Binary</OptionCompare>
+    <OptionStrict>On</OptionStrict>
+    <OptionInfer>On</OptionInfer>
+  </PropertyGroup>
+
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>full</DebugType>
+    <DefineDebug>true</DefineDebug>
+    <DefineTrace>true</DefineTrace>
+    <OutputPath>bin\Debug\</OutputPath>
+    <NoWarn>42016,41999,42017,42018,42019,42032,42036,42020,42021,42022</NoWarn>
+  </PropertyGroup>
+
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <DebugType>pdbonly</DebugType>
+    <DefineDebug>false</DefineDebug>
+    <DefineTrace>true</DefineTrace>
+    <Optimize>true</Optimize>
+    <OutputPath>bin\Release\</OutputPath>
+    <NoWarn>42016,41999,42017,42018,42019,42032,42036,42020,42021,42022</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="System" />
+    <Reference Include="System.Configuration" />
+    <Reference Include="System.Core" />
+    <Reference Include="System.Data" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Xml" />
+    <Reference Include="System.Xml.Linq" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Import Include="Microsoft.VisualBasic" />
+    <Import Include="System" />
+    <Import Include="System.Collections.Generic" />
+    <Import Include="System.Data" />
+    <Import Include="System.Diagnostics" />
+    <Import Include="System.Drawing" />
+    <Import Include="System.Linq" />
+    <Import Include="System.Windows.Forms" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- plan.md section 2: MySQL Connector/NET. -->
+    <PackageReference Include="MySql.Data">
+      <Version>8.4.0</Version>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="Program.vb" />
+    <Compile Include="My Project\AssemblyInfo.vb" />
+    <Compile Include="Data\Db.vb" />
+    <Compile Include="Services\AuthService.vb" />
+    <Compile Include="Models\User.vb" />
+    <Compile Include="Data\UserRepo.vb" />
+    <Compile Include="Data\SettingsRepo.vb" />
+    <Compile Include="Services\Session.vb" />
+    <Compile Include="Services\RoleAccess.vb" />
+    <Compile Include="Services\LoginResult.vb" />
+    <Compile Include="UI\Forms\LoginForm.vb">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="UI\Theme\InputBox.vb">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="UI\Forms\MainForm.vb">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="UI\Theme\Theme.vb" />
+    <Compile Include="UI\Theme\WindowChrome.vb">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="UI\Theme\GradientPanel.vb">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="UI\Theme\NavItem.vb">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="UI\Theme\HeaderBar.vb">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="UI\Theme\RoundedButton.vb">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="UI\Theme\Card.vb">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="UI\Theme\Toast.vb">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Models\Product.vb" />
+    <Compile Include="Data\ProductRepo.vb" />
+    <Compile Include="Data\CategoryRepo.vb" />
+    <Compile Include="Services\ProductService.vb" />
+    <Compile Include="UI\Theme\ChipBar.vb">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="UI\Theme\ToggleSwitch.vb">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="UI\Theme\SelectBox.vb">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="UI\Theme\EmptyState.vb">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="UI\Theme\ThemedGrid.vb">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="UI\Theme\IconButton.vb">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="UI\Forms\DialogBase.vb">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="UI\Forms\ProductDialog.vb">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="UI\Forms\CategoriesDialog.vb">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="UI\Views\ProductsView.vb">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Models\Cart.vb" />
+    <Compile Include="Services\PricingService.vb" />
+    <Compile Include="UI\Views\PosTiles.vb">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="UI\Views\PosCart.vb">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="UI\Views\PosView.vb">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="UI\Views\PlaceholderView.vb">
+      <SubType>UserControl</SubType>
+    </Compile>
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Seed product pictures (openly licensed, see ProductImages\CREDITS.md). Copied next to the exe. -->
+    <Content Include="ProductImages\*.jpg">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="ProductImages\CREDITS.md">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="App.config" />
+  </ItemGroup>
+
+  <Import Project="$(MSBuildToolsPath)\Microsoft.VisualBasic.targets" />
+</Project>
